@@ -7,6 +7,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -26,6 +27,21 @@ public class MainActivity extends BridgeActivity {
             view.setPadding(safe.left, safe.top, safe.right, safe.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
+        // The native shell owns the dark system-bar backdrop. Remote pages
+        // may request dark icons via StatusBar; keep their contrast consistent.
+        WindowInsetsControllerCompat bars =
+            WindowCompat.getInsetsController(getWindow(), content);
+        content.getViewTreeObserver().addOnPreDrawListener(() -> {
+            if (bars.isAppearanceLightStatusBars()) {
+                bars.setAppearanceLightStatusBars(false);
+            }
+            if (bars.isAppearanceLightNavigationBars()) {
+                bars.setAppearanceLightNavigationBars(false);
+            }
+            return true;
+        });
+        bars.setAppearanceLightStatusBars(false);
+        bars.setAppearanceLightNavigationBars(false);
         ViewCompat.requestApplyInsets(content);
     }
 }
