@@ -63,8 +63,8 @@ jobs:
     needs: check
     if: >-
       github.repository == 'KruegerEventmanagement/MyTransporter' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      ((github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')) ||
+       (github.event_name == 'workflow_dispatch' && inputs.upload_to_play == false))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Schutzregeln/Reviewer müssen separat in GitHub für play-production eingerichtet werden.
@@ -127,7 +127,7 @@ jobs:
         name: Version setzen
         run: node scripts/android-version.mjs >> "$GITHUB_ENV"
       - if: steps.cfg.outputs.signing == 'true'
-        name: Signiertes AAB bauen
+        name: Signiertes AAB und APK bauen
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -138,13 +138,15 @@ jobs:
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
           trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
           printf '%s' "$KS" | base64 -d > "$ANDROID_KEYSTORE_PATH"
-          cd android && chmod +x gradlew && ./gradlew bundleRelease --no-daemon
+          cd android && chmod +x gradlew && ./gradlew bundleRelease assembleRelease --no-daemon
       - if: steps.cfg.outputs.signing == 'true'
-        name: Signiertes AAB sichern
+        name: Signiertes AAB und APK sichern
         uses: actions/upload-artifact@v4
         with:
           name: mytransporter-release-${{ env.MT_VERSION_CODE }}
-          path: android/app/build/outputs/bundle/release/app-release.aab
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
       - if: github.event_name == 'workflow_dispatch' && inputs.upload_to_play == true && steps.cfg.outputs.upload == 'true'
